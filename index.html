@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Talk Bulletin Concordance – Durand Lodge No. 179</title>
+<style>
+:root{--navy:#1c2b4a;--navy2:#2c3f66;--ink:#1d2330;--muted:#5d6676;--line:#dfe3ea;--bg:#fff;--soft:#f4f6f9;--hl:#ffe28a;--link:#24529c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:var(--navy);margin:0}
+a{color:var(--link)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--navy);color:#fff;padding:22px 20px 20px}
+.top h1{color:#fff;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.top p{margin:6px 0 16px;opacity:.85;max-width:720px}
+.wrap{max-width:1000px;margin:0 auto}
+form{display:flex;gap:8px;flex-wrap:wrap}
+#q{flex:1 1 280px;font-size:17px;padding:12px 14px;border:0;border-radius:6px;min-height:48px}
+button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:0 20px;min-height:48px;cursor:pointer;background:#c9a84c;color:#1c2b4a}
+button:focus-visible,#q:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8fb3ff;outline-offset:2px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px}
+.opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.opts select{font:inherit;font-size:14px;padding:4px 6px;border-radius:4px;border:0}
+.tips{font-size:13px;opacity:.8;margin-top:8px}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Short Talk Bulletin Concordance</h1>
+  <p>Search every word of the Masonic Service Association's Short Talk Bulletins in the Durand Lodge library, 1924–2013. Each result opens the bulletin at the page where it appears.</p>
+  <form id="f" role="search">
+    <input id="q" type="search" placeholder="Search a word or phrase, e.g. winding stairs" aria-label="Search the bulletins" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+  <div class="opts">
+    <label><input type="radio" name="mode" value="phrase" checked> Exact phrase</label>
+    <label><input type="radio" name="mode" value="all"> All words on the same page</label>
+    <label><input type="checkbox" id="whole" checked> Whole words only</label>
+    <label>Sort <select id="sort"><option value="date">Oldest first</option><option value="new">Newest first</option><option value="hits">Most mentions</option></select></label>
+  </div>
+  <div class="tips">Untick “Whole words only” to match word beginnings: <i>mason</i> then finds masons, masonic and masonry.</div>
+</div></header>
+
+<style>
+main{padding:18px 20px 60px}
+#status{color:var(--muted);margin:0 0 14px}
+#status b{color:var(--ink)}
+.dec{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:0 0 20px}
+.dec button{background:var(--soft);color:var(--ink);font-weight:500;font-size:13px;min-height:44px;padding:4px 8px;text-align:left;border:1px solid var(--line);position:relative;overflow:hidden}
+.dec button .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--navy2)}
+.dec button.on{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.dec button[disabled]{opacity:.45;cursor:default}
+.res{border-top:1px solid var(--line);padding:14px 0}
+.res h3{font-size:18px;line-height:1.3}
+.res h3 a{color:var(--navy);text-decoration:none}
+.res h3 a:hover{text-decoration:underline}
+.meta{color:var(--muted);font-size:14px;margin:2px 0 6px}
+.kw{margin:6px 0;font-size:15px}
+.kw a{font-size:13px;white-space:nowrap;margin-right:6px}
+mark{background:var(--hl);padding:0 1px;border-radius:2px}
+.more{margin:16px 0;background:var(--navy);color:#fff}
+.empty{background:var(--soft);border-radius:8px;padding:18px}
+.ex button{background:var(--soft);color:var(--navy);font-weight:500;min-height:40px;margin:4px 6px 0 0;padding:0 14px;border:1px solid var(--line)}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px;margin-top:30px}
+</style>
+<main class="wrap">
+  <p id="status">Loading the bulletins…</p>
+  <div class="dec" id="dec" hidden></div>
+  <div id="out"></div>
+  <footer>Text was read from scanned bulletins by OCR, so an occasional word may be misspelled in the scan and not be found. The Short Talk Bulletin is published by the Masonic Service Association of North America.</footer>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const DATA_URL = 'data/docs.json';
+let DOCS = null, last = null, shown = 0, decFilter = null;
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const titleCase = t => /[a-z]/.test(t) ? t : t.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Of|And|The|In|On|To|A|An|For|At|By|Or|Is)\b/g, (m, w, i) => i ? m.toLowerCase() : m).replace(/\bMsa\b/g,'MSA').replace(/\b(Ii|Iii)\b/g, m => m.toUpperCase());
+
+function words(q){ return q.toLowerCase().replace(/[“”"]/g,' ').split(/[^a-z0-9'’]+/).filter(Boolean); }
+function termRe(ws, whole){
+  // words may be separated by spaces, hyphens or line-break hyphens in the scan
+  const core = ws.map(w => reEsc(w).replace(/['’]/g, "['’]?")).join("[\\s\\-–—]+");
+  return core && new RegExp((whole ? '\\b' : '\\b') + '(' + core + ')' + (whole ? '\\b' : ''), 'gi');
+}
+
+function search(q, mode, whole){
+  const ws = words(q); if (!ws.length) return null;
+  const res = [];
+  const pats = mode === 'phrase' ? [termRe(ws, whole)] : ws.map(w => termRe([w], whole));
+  for (const d of DOCS){
+    let hits = 0; const spots = [];
+    d.p.forEach((txt, pi) => {
+      if (mode === 'all'){
+        const found = pats.map(r => { r.lastIndex = 0; return r.exec(txt); });
+        if (found.some(m => !m)) return;
+        pats.forEach(r => { r.lastIndex = 0; while (r.exec(txt)) hits++; });
+        spots.push({pi, at: found[0].index, len: found[0][0].length, txt});
+      } else {
+        const r = pats[0]; r.lastIndex = 0; let m;
+        while ((m = r.exec(txt))){ hits++; spots.push({pi, at: m.index, len: m[0].length, txt}); }
+      }
+    });
+    if (hits) res.push({d, hits, spots});
+  }
+  return {q, ws, mode, whole, res, pats};
+}
+
+function snippet(s, pats){
+  const W = 90, t = s.txt;
+  let a = Math.max(0, s.at - W), b = Math.min(t.length, s.at + s.len + W);
+  if (a > 0) a = t.indexOf(' ', a) + 1 || a;
+  if (b < t.length){ const sp = t.lastIndexOf(' ', b); if (sp > s.at + s.len) b = sp; }
+  let html = esc(t.slice(a, b));
+  pats.forEach(r => { html = html.replace(new RegExp(r.source.replace(/\['’\]\?/g,"(?:['’]|&#39;)?"), 'gi'), m => '<mark>' + m + '</mark>'); });
+  return (a > 0 ? '… ' : '') + html + (b < t.length ? ' …' : '');
+}
+
+function decadeOf(y){ return Math.floor(y / 10) * 10; }
+
+function renderDecades(){
+  const counts = {}; DOCS.forEach(d => counts[decadeOf(d.y)] = 0);
+  last.res.forEach(r => counts[decadeOf(r.d.y)] += r.hits);
+  const max = Math.max(1, ...Object.values(counts));
+  const el = $('dec'); el.hidden = false;
+  el.innerHTML = '<button type="button" data-d="" class="' + (decFilter === null ? 'on' : '') + '">All years<span class="bar" style="width:100%"></span></button>' +
+    Object.keys(counts).sort().map(k => '<button type="button" data-d="' + k + '" class="' + (decFilter == k ? 'on' : '') + '"' + (counts[k] ? '' : ' disabled') + ' aria-label="' + k + 's, ' + counts[k] + ' mentions">' + k + 's · ' + counts[k] + '<span class="bar" style="width:' + (100 * counts[k] / max) + '%"></span></button>').join('');
+}
+
+function visible(){
+  let r = last.res.filter(x => decFilter === null || decadeOf(x.d.y) == decFilter);
+  const s = $('sort').value;
+  r = r.slice().sort((a, b) => s === 'hits' ? b.hits - a.hits || a.d.id.localeCompare(b.d.id) : s === 'new' ? b.d.id.localeCompare(a.d.id) : a.d.id.localeCompare(b.d.id));
+  return r;
+}
+
+function card(x){
+  const d = x.d, href = p => esc(d.u) + '#page=' + (p + 1);
+  // merge hits that sit close together on the same page into one snippet
+  const sp = []; x.spots.forEach(s => { const l = sp[sp.length - 1]; if (!l || l.pi !== s.pi || s.at - l.at > 200) sp.push(s); });
+  const sn = sp.slice(0, 3).map(s => '<p class="kw"><a href="' + href(s.pi) + '" target="_blank" rel="noopener">p. ' + (s.pi + 1) + '</a>' + snippet(s, last.pats) + '</p>').join('');
+  const rest = [...new Set(sp.slice(3).map(s => s.pi + 1))];
+  const extra = rest.length ? '<p class="meta">Also on ' + (rest.length === 1 ? 'page ' : 'pages ') + rest.join(', ') + '</p>' : '';
+  return '<article class="res"><h3><a href="' + esc(d.u) + '" target="_blank" rel="noopener">' + esc(titleCase(d.t)) + '</a></h3>' +
+    '<div class="meta">' + MONTHS[d.m - 1] + ' ' + d.y + ' · ' + x.hits + (x.hits === 1 ? ' mention' : ' mentions') + '</div>' + sn + extra + '</article>';
+}
+
+function render(reset){
+  const out = $('out');
+  if (!last){ return; }
+  const r = visible();
+  const total = last.res.reduce((n, x) => n + x.hits, 0);
+  const q = esc(last.q);
+  if (!last.res.length){
+    $('dec').hidden = true;
+    $('status').innerHTML = 'No matches for <b>' + q + '</b>.';
+    out.innerHTML = '<div class="empty">Try fewer words, switch to <i>All words on the same page</i>, or untick <i>Whole words only</i>. Older scans spell some words oddly.</div>';
+    return;
+  }
+  renderDecades();
+  $('status').innerHTML = '<b>' + total.toLocaleString() + '</b> mentions of <b>' + q + '</b> in <b>' + last.res.length + '</b> of ' + DOCS.length + ' bulletins' + (decFilter !== null ? ' · showing the ' + decFilter + 's (' + r.length + ')' : '') + '.';
+  if (reset){ shown = 0; out.innerHTML = ''; }
+  const next = r.slice(shown, shown + 40); shown += next.length;
+  out.querySelector('.more')?.remove();
+  out.insertAdjacentHTML('beforeend', next.map(card).join('') + (shown < r.length ? '<button type="button" class="more">Show more (' + (r.length - shown) + ' left)</button>' : ''));
+  sendHeight();
+}
+
+function run(){
+  const q = $('q').value.trim();
+  if (!DOCS || !q) return;
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  decFilter = null;
+  last = search(q, mode, $('whole').checked);
+  render(true);
+  try { const u = new URL(location); u.searchParams.set('q', q); history.replaceState(null, '', u); } catch (e) {}
+}
+
+function welcome(){
+  const ex = ['winding stairs','cable-tow','Hiram Abif','George Washington','lambskin','Anti-Masonic','Pythagoras','charity'];
+  const pages = DOCS.reduce((n, d) => n + d.p.length, 0);
+  $('status').innerHTML = '<b>' + DOCS.length + '</b> bulletins and <b>' + pages.toLocaleString() + '</b> pages ready to search.';
+  $('out').innerHTML = '<div class="ex"><p class="meta">Try one of these:</p>' + ex.map(e => '<button type="button" data-q="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>';
+  sendHeight();
+}
+
+// When embedded on the lodge site, tell the parent page how tall we are
+function sendHeight(){ try { parent.postMessage({stbHeight: document.documentElement.scrollHeight}, '*'); } catch (e) {} }
+new ResizeObserver(sendHeight).observe(document.body);
+
+$('f').addEventListener('submit', e => { e.preventDefault(); run(); });
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => last && run()));
+$('whole').addEventListener('change', () => last && run());
+$('sort').addEventListener('change', () => last && render(true));
+$('dec').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; decFilter = b.dataset.d === '' ? null : +b.dataset.d; render(true); });
+$('out').addEventListener('click', e => {
+  if (e.target.closest('.more')) render(false);
+  const ex = e.target.closest('[data-q]'); if (ex){ $('q').value = ex.dataset.q; run(); }
+});
+
+fetch(DATA_URL).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  DOCS = d;
+  const q = new URLSearchParams(location.search).get('q');
+  if (q){ $('q').value = q; run(); } else welcome();
+}).catch(err => { $('status').textContent = 'Sorry, the bulletin text could not be loaded (' + err.message + '). Please refresh the page.'; });
+}
+</script>
+</body>
+</html>
